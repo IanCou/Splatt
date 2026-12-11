@@ -2,70 +2,28 @@
 
 **Turn a phone video of a job site into a 3D scene you can search and check for safety hazards.**
 
-Upload a walkthrough video. Splatt reconstructs the space as a 3D Gaussian splat, uses Gemini to find and locate the objects and activity in it, and lets you ask questions like *"where is the forklift near the exit?"* or *"what safety risks are on this site?"*, answered against real construction-safety guidance.
+Walk a construction site with your phone and upload the video. Splatt rebuilds the space in 3D, works out where the people, equipment and materials are, and lets you ask about it in plain English: *"where is the forklift near the exit?"* or *"what safety risks are on this site?"* The safety answers are grounded in a real construction-safety manual, not only the model's opinion.
 
 Hackathon project; won a $1K prize. [Devpost write-up →](https://devpost.com/software/splatt-72dxb8)
 
+## What it does
+
+- **3D from ordinary video.** No scanner or drone. The video becomes a Gaussian splat you can fly through in the browser.
+- **Knows where things are.** Objects and activity seen in the video are placed in the 3D scene and tracked over time.
+- **Search by asking.** Natural-language questions across one walkthrough or a whole group of them.
+- **Flags hazards.** Spots issues like pedestrians near moving forklifts or missing PPE, with answers backed by safety guidance.
+- **Maps the walk.** Shows the camera path and object positions alongside the 3D view.
+
 ## How it works
 
-```
-video upload
-   ├─► Gaussian splatting (nerfstudio Splatfacto, COLMAP camera poses)
-   │      → 3D scene + camera path over time  → .ply for the 3D viewer
-   └─► Gemini 2.5 Flash on sampled frames
-          → objects, activities, positions relative to the camera
-                    │
-   camera pose + object-relative-to-camera = world position of each object
-                    │
-   Supabase (video groups, descriptors) + Gemini embeddings
-                    │
-   ├─► semantic scene queries      POST /api/query
-   └─► safety review (RAG)         POST /analyze-safety
-          LangChain + FAISS over a construction-safety manual
-          → flags issues like pedestrian/forklift proximity or missing PPE
-```
+1. **Reconstruct.** A GPU worker turns the video into a 3D Gaussian splat and recovers where the camera was at each moment.
+2. **Understand.** Gemini looks at frames from the video and describes the objects and activity it sees, and where they are relative to the camera.
+3. **Place.** Combining the two puts every detection at a real position in the scene.
+4. **Ask.** Descriptions are stored with embeddings so questions can be matched against them, and safety questions also pull from a construction-safety manual.
 
-## Features
-- **3D reconstruction** of the scene from ordinary phone video, viewable in the browser.
-- **Object localization**: combines splat camera poses with Gemini's per-frame detections to place objects in world coordinates and track them over time.
-- **Natural-language search** across one video or a group of videos.
-- **Safety hazard detection**: retrieval-augmented answers grounded in a construction-safety PDF, not just the model's opinion.
-- **Path and object maps**: camera path and object overlays, alongside the 3D splat view.
+Built with Next.js, FastAPI, nerfstudio, Gemini, LangChain and Supabase.
 
-## Stack
-
-| Layer | Tech |
-|---|---|
-| Frontend | Next.js, React, Tailwind, shadcn/ui |
-| API | FastAPI (background tasks for long video jobs) |
-| 3D | nerfstudio Splatfacto, COLMAP, `.ply` export (`backend/Nerf4Dgsplat.py`) |
-| AI | Gemini 2.5 Flash (vision + reasoning), Gemini embeddings, LangChain |
-| Data | Supabase, FAISS |
-
-## Running locally
-
-**Backend** (Python 3.10+; a CUDA GPU is needed for splat training):
-
-```sh
-cd backend
-pip install -r requirements.txt          # plus nerfstudio for reconstruction
-cat > .env <<'EOF'
-GOOGLE_API_KEY=...
-SUPABASE_URL=...
-SUPABASE_KEY=...
-EOF
-uvicorn main:app --reload --port 8000
-```
-
-**Frontend:**
-
-```sh
-cd frontend
-npm install
-BACKEND_URL=http://localhost:8000 \
-NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_KEY=... \
-npm run dev                              # http://localhost:3000
-```
+**Architecture, API, and how to run it locally: [docs/TECHNICAL.md](docs/TECHNICAL.md).**
 
 ## Team
 
